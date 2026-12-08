@@ -1121,7 +1121,7 @@ let aisCache=[];
 let aisDisclaimer='';
 let aisShowAllTypes=false;
 const AIS_FILTERS_KEY='cgl_ais_filters';
-let aisFilters={port:'',radius:'30',dwtMin:'',dwtMax:'',loaMin:'',loaMax:''};
+let aisFilters={port:'',radius:'30',dwtMin:'',dwtMax:'',loaMin:'',loaMax:'',unk:true};
 try{ Object.assign(aisFilters, JSON.parse(safeStorage.getItem(AIS_FILTERS_KEY)||'{}')); }catch(e){}
 let aisSearchText='';
 let aisHullFieldsOpen=!!(aisFilters.loaMin||aisFilters.loaMax);
@@ -1140,6 +1140,7 @@ function aisQuery(){
   [['dwt_min',f.dwtMin],['dwt_max',f.dwtMax],['loa_min',f.loaMin],['loa_max',f.loaMax]].forEach(([k,v])=>{
     const n=parseFloat(v); if(String(v).trim()!=='' && !isNaN(n)) q.push(k+'='+n);
   });
+  if(f.unk!==false && (String(f.dwtMin).trim()!==''||String(f.dwtMax).trim()!=='')) q.push('unknown_dwt=true');
   q.push('limit=500');
   return '?'+q.join('&');
 }
@@ -1149,6 +1150,7 @@ function readAisFilters(){
     radius:document.getElementById('ais-f-radius').value,
     dwtMin:document.getElementById('ais-f-dwtmin').value, dwtMax:document.getElementById('ais-f-dwtmax').value,
     // the hull-length inputs only exist while that section is expanded — keep the saved values otherwise
+    unk:document.getElementById('ais-f-unk')?document.getElementById('ais-f-unk').checked:aisFilters.unk,
     loaMin:document.getElementById('ais-f-loamin')?document.getElementById('ais-f-loamin').value:aisFilters.loaMin,
     loaMax:document.getElementById('ais-f-loamax')?document.getElementById('ais-f-loamax').value:aisFilters.loaMax
   };
@@ -1793,6 +1795,7 @@ async function renderAisMain(){
         <div class="field"><label>Radius, nm</label><input type="number" id="ais-f-radius" min="1" value="${escapeHtml(f.radius)}"></div>
         <div class="field"><label>DWT from</label><input type="number" id="ais-f-dwtmin" placeholder="20000" value="${escapeHtml(f.dwtMin)}"></div>
         <div class="field"><label>DWT to</label><input type="number" id="ais-f-dwtmax" placeholder="40000" value="${escapeHtml(f.dwtMax)}"></div>
+        <label class="field" style="flex:0 0 auto;flex-direction:row;align-items:center;gap:6px;align-self:flex-end;cursor:pointer;font-size:12px" title="AIS has no DWT data — without this, only vessels with manually entered DWT are shown"><input type="checkbox" id="ais-f-unk" ${f.unk!==false?'checked':''}> Include unknown DWT</label>
         <button class="logout-btn" id="ais-hull-toggle-btn" title="${aisHullFieldsOpen?'Hide hull length filter':'Filter by hull length (for vessels with no DWT yet)'}" style="align-self:flex-end${aisHullFieldsOpen?';background:var(--btn-dark-bg);color:var(--btn-dark-fg);border-color:transparent':''}">${icon('settings',15)}</button>
         ${aisHullFieldsOpen?`
         <div class="field"><label>Hull length from, m</label><input type="number" id="ais-f-loamin" placeholder="160" value="${escapeHtml(f.loaMin)}"></div>
@@ -1820,16 +1823,16 @@ async function renderAisMain(){
     clearTimeout(aisSearchTimer);
     aisSearchTimer=setTimeout(renderAisTableFromCache, 200);
   });
-  const filterIds=['ais-f-port','ais-f-radius','ais-f-dwtmin','ais-f-dwtmax'].concat(aisHullFieldsOpen?['ais-f-loamin','ais-f-loamax']:[]);
+  const filterIds=['ais-f-port','ais-f-radius','ais-f-dwtmin','ais-f-dwtmax','ais-f-unk'].concat(aisHullFieldsOpen?['ais-f-loamin','ais-f-loamax']:[]);
   filterIds.forEach(id=>{
     const el=document.getElementById(id);
-    el.addEventListener(id==='ais-f-port'?'change':'input',()=>{
+    el.addEventListener(id==='ais-f-port'||id==='ais-f-unk'?'change':'input',()=>{
       clearTimeout(aisFilterTimer);
       aisFilterTimer=setTimeout(()=>{ readAisFilters(); loadAisVessels(); }, 400);
     });
   });
   document.getElementById('ais-reset-btn').onclick=()=>{
-    aisFilters={port:'',radius:'30',dwtMin:'',dwtMax:'',loaMin:'',loaMax:''};
+    aisFilters={port:'',radius:'30',dwtMin:'',dwtMax:'',loaMin:'',loaMax:'',unk:true};
     aisSearchText=''; aisHullFieldsOpen=false;
     try{ safeStorage.setItem(AIS_FILTERS_KEY, JSON.stringify(aisFilters)); }catch(e){}
     renderAisMain();
